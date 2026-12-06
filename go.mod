@@ -5,7 +5,7 @@ go 1.26.1
 require (
 	github.com/charmbracelet/bubbles v1.0.0
 	github.com/charmbracelet/bubbletea v1.3.10
-	github.com/charmbracelet/lipgloss v1.1.0
+	github.com/charmbracelet/lipgloss v1.1.1
 	github.com/charmbracelet/log v1.0.0
 	github.com/dlclark/regexp2/v2 v2.8.4
 	github.com/jwalton/gchalk v1.3.0
