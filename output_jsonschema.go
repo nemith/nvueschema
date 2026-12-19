@@ -7,7 +7,7 @@ import (
 	"slices"
 )
 
-// WriteJSONSchema outputs the config schema as a standalone JSON Schema draft-07 document.
+// WriteJSONSchema outputs the config schema as a standalone JSON Schema 2020-12 document.
 func WriteJSONSchema(w io.Writer, schema *Config, info map[string]any) error {
 	title := "Cumulus Linux NVUE Configuration"
 	if v, ok := info["title"].(string); ok {
@@ -137,12 +137,18 @@ func (s *Config) ToJSONSchema() map[string]any {
 			props[k] = v.ToJSONSchema()
 		}
 		out["properties"] = props
-		out["additionalProperties"] = false
+		if !flat.DisallowUnevaluatedProperties {
+			out["additionalProperties"] = false
+		}
 	}
 
 	// additionalProperties (dict-like)
-	if flat.AdditionalProperties != nil && !hasProps(flat) {
+	if flat.AdditionalProperties != nil && (!hasProps(flat) || flat.DisallowUnevaluatedProperties) {
 		out["additionalProperties"] = flat.AdditionalProperties.ToJSONSchema()
+	}
+
+	if flat.DisallowUnevaluatedProperties {
+		out["unevaluatedProperties"] = false
 	}
 
 	// Items (array)
