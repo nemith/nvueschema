@@ -2,6 +2,7 @@ package nvueschema
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -55,4 +56,63 @@ func TestValidatorBadSchema(t *testing.T) {
 	if _, err := NewValidator(&Config{Type: "string", Pattern: "["}); err == nil {
 		t.Fatal("accepted invalid regex")
 	}
+}
+
+func TestValidateDHCPGatewayRejectsUnknownFields(t *testing.T) {
+	// NVUE 5.18 models a gateway as a map keyed by IP, with a closed,
+	// empty object at each address.
+	parser, err := NewParser(strings.NewReader(`{
+		"openapi": "3.0.2",
+		"x-defs": {
+			"cue-patch-schema-root-root": {
+				"type": "object",
+				"properties": {
+					"gateway": {"$ref": "#/x-defs/schema-dhcp-server-gateways"}
+				}
+			},
+			"schema-dhcp-server-gateways": {
+				"type": "object",
+				"allOf": [{
+					"additionalProperties": {"$ref": "#/x-defs/schema-dhcp-server-gateway"}
+				}]
+			},
+			"schema-dhcp-server-gateway": {
+				"type": "object",
+				"nullable": true,
+				"x-unevaluatedProperties": false,
+				"allOf": [{"$ref": "#/x-defs/schema-dhcp-server-gateway-config"}]
+			},
+			"schema-dhcp-server-gateway-config": {"properties": {}}
+		}
+	}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, err := parser.ConfigSchema()
+	if err != nil {
+		t.Fatal(err)
+	}
+	validator, err := NewValidator(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	entry := map[string]any{}
+	instance := map[string]any{"gateway": map[string]any{"10.0.20.254": entry}}
+	if err := validator.Validate(instance); err != nil {
+		t.Fatalf("empty gateway entry must be accepted: %v", err)
+	}
+
+	entry["type"] = "ipv4-address"
+	err = validator.Validate(instance)
+	var invalid *ValidationError
+	if !errors.As(err, &invalid) {
+		t.Fatalf("expected a validation error for DHCP gateway type, got %v", err)
+	}
+	for _, issue := range invalid.Issues {
+		if issue.Path == "/gateway/10.0.20.254/type" && strings.HasSuffix(issue.SchemaPath, "/unevaluatedProperties") {
+			return
+		}
+	}
+	t.Fatalf("missing unevaluated property error on DHCP gateway type: %v", invalid.Issues)
 }

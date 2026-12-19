@@ -37,6 +37,8 @@ func FlattenComposite(s *Config) *Config {
 		MaxLength:   s.MaxLength,
 		Items:       s.Items,
 		Properties:  make(map[string]*Config),
+
+		DisallowUnevaluatedProperties: s.DisallowUnevaluatedProperties,
 	}
 
 	// Merge all composition variants — they all contribute properties
@@ -80,6 +82,10 @@ func FlattenComposite(s *Config) *Config {
 			merged.Required = append(merged.Required, flat.Required...)
 			if flat.AdditionalProperties != nil {
 				merged.AdditionalProperties = flat.AdditionalProperties
+			}
+			// A restriction in an alternative cannot close all alternatives.
+			if groupIndex == 0 && flat.DisallowUnevaluatedProperties {
+				merged.DisallowUnevaluatedProperties = true
 			}
 			if len(merged.Enum) > 0 {
 				continue

@@ -37,6 +37,9 @@ type Config struct {
 	Required              []string           `json:"required,omitempty"`
 	XModelName            string             `json:"x-model-name,omitempty"`
 	SourceRef string `json:"-"` // x-defs key or API path, not serialized
+
+	// NVIDIA encodes unevaluatedProperties as an OpenAPI extension.
+	DisallowUnevaluatedProperties bool `json:"-"`
 }
 
 // Parser resolves $ref pointers within x-defs and extracts the config tree.
@@ -171,6 +174,9 @@ func (e *Parser) resolveNode(raw map[string]any) (*Config, error) {
 	if v, ok := raw["type"].(string); ok {
 		s.Type = v
 	}
+	if v, ok := raw["x-unevaluatedProperties"].(bool); ok {
+		s.DisallowUnevaluatedProperties = !v
+	}
 	if v, ok := raw["nullable"].(bool); ok {
 		s.Nullable = v
 	}
@@ -288,6 +294,7 @@ func isEmptySchema(s *Config) bool {
 	return flat.Type == "" &&
 		len(flat.Properties) == 0 &&
 		flat.AdditionalProperties == nil &&
+		!flat.DisallowUnevaluatedProperties &&
 		len(flat.Enum) == 0 &&
 		!isScalarUnion(s)
 }
